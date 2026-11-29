@@ -32,5 +32,21 @@ jobs:
       - name: Extrair projeto ZIP
         run: |
           ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)"
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Nenhum arquivo ZIP encontrado na raiz."
+          test -n "$ZIP_FILE" || { echo "Nenhum ZIP encontrado na raiz"; exit 1; }
+          mkdir extracted
+          unzip -q "$ZIP_FILE" -d extracted
+          PROJECT_FILE="$(find extracted -type f -name settings.gradle.kts -print -quit)"
+          test -n "$PROJECT_FILE" || { echo "Projeto Android nao encontrado no ZIP"; exit 1; }
+          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
+
+      - name: Compilar APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle assembleDebug
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MD-Space-APK
+          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
