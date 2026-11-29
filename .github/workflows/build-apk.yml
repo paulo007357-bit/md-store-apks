@@ -31,8 +31,8 @@ jobs:
 
       - name: Extrair projeto ZIP
         run: |
-          ZIP_FILE="MD_Space_Complete_v1_0_1.zip"
-          test -f "$ZIP_FILE" || { echo "ZIP nao encontrado na raiz"; ls -la; exit 1; }
+          ZIP_FILE="$(ls MD_Space_Clonagem_Teste_*.zip | sort -V | tail -1)"
+          test -n "$ZIP_FILE" || { echo "ZIP nao encontrado na raiz"; ls -la; exit 1; }
           mkdir extracted
           unzip -q "$ZIP_FILE" -d extracted
           PROJECT_FILE="$(find extracted -type f -name settings.gradle.kts -print -quit)"
