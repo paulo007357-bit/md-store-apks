@@ -1,16 +1,18 @@
-name: Compilar MD Space
+
+name: MD Store - Gerar APK
 
 on:
-  push:
-    branches: [main, master]
   workflow_dispatch:
+  push:
+    paths:
+      - '**.zip'
+      - '.github/workflows/MD-Store.yml'
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Baixar arquivos
+      - name: Baixar arquivos do repositório
         uses: actions/checkout@v4
 
       - name: Configurar Java
@@ -19,34 +21,52 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extrair projeto MD Store
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP=$(find . -maxdepth 2 -type f -iname '*.zip' ! -path './.git/*' | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "ERRO: Não encontrei o ZIP do projeto na raiz do repositório."
+            exit 1
+          fi
+          mkdir -p extracted
+          unzip -q "$ZIP" -d extracted
+          PROJECT_DIR=$(find extracted -type f -name settings.gradle.kts -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERRO: O ZIP não contém settings.gradle.kts."
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Projeto encontrado em: $PROJECT_DIR"
+
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools'
-
-      - name: Extrair projeto ZIP
+      - name: Compilar APKs
+        shell: bash
         run: |
-          ZIP_FILE="$(ls MD_Space_Clonagem_Teste_*.zip | sort -V | tail -1)"
-          test -n "$ZIP_FILE" || { echo "ZIP nao encontrado na raiz"; ls -la; exit 1; }
-          mkdir extracted
-          unzip -q "$ZIP_FILE" -d extracted
-          PROJECT_FILE="$(find extracted -type f -name settings.gradle.kts -print -quit)"
-          test -n "$PROJECT_FILE" || { echo "Projeto Android nao encontrado no ZIP"; exit 1; }
-          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
-
-      - name: Compilar APK
-        run: |
+          set -euo pipefail
           cd "$PROJECT_DIR"
-          for i in 1 2 3; do gradle assembleDebug && break; echo "Tentativa $i falhou, aguardando"; sleep 60; done
+          gradle :store:assembleDebug :admin:assembleDebug --no-daemon
 
-      - name: Disponibilizar APK
+      - name: Preparar APKs para download
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "$PROJECT_DIR/store/build/outputs/apk/debug/store-debug.apk" "$GITHUB_WORKSPACE/out/MD_STORE.apk"
+          cp "$PROJECT_DIR/admin/build/outputs/apk/debug/admin-debug.apk" "$GITHUB_WORKSPACE/out/MD_STORE_ADMIN.apk"
+
+      - name: Disponibilizar APKs
         uses: actions/upload-artifact@v4
         with:
-          name: MD-Space-APK
-          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          name: MD-Store-APKs
+          path: out/*.apk
           if-no-files-found: error
+          
