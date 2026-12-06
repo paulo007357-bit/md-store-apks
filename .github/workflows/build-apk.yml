@@ -11,6 +11,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Baixar arquivos do repositório
         uses: actions/checkout@v4
@@ -23,25 +24,40 @@ jobs:
 
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
       - name: Extrair projeto MD Store
         shell: bash
         run: |
           set -euo pipefail
-          ZIP=$(find . -maxdepth 2 -type f -iname '*.zip' ! -path './.git/*' | head -n 1)
+
+          ZIP=$(find . -maxdepth 2 -type f -iname '*.zip' \
+            ! -path './.git/*' | head -n 1)
+
           if [ -z "$ZIP" ]; then
-            echo "ERRO: Não encontrei o ZIP do projeto na raiz do repositório."
+            echo "ERRO: ZIP do projeto não encontrado."
             exit 1
           fi
+
           mkdir -p extracted
           unzip -q "$ZIP" -d extracted
-          PROJECT_DIR=$(find extracted -type f -name settings.gradle.kts -printf '%h\n' | head -n 1)
+
+          PROJECT_DIR=$(find extracted \
+            -type f -name settings.gradle.kts \
+            -printf '%h\n' | head -n 1)
+
           if [ -z "$PROJECT_DIR" ]; then
-            echo "ERRO: O ZIP não contém settings.gradle.kts."
+            echo "ERRO: settings.gradle.kts não encontrado."
             exit 1
           fi
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Projeto encontrado em: $PROJECT_DIR"
+
+          echo "Projeto encontrado: $PROJECT_DIR"
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -52,16 +68,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           cd "$PROJECT_DIR"
-          gradle :store:assembleDebug :admin:assembleDebug --no-daemon
+
+          gradle :store:assembleDebug \
+            :admin:assembleDebug \
+            --no-daemon
 
       - name: Preparar APKs para download
         shell: bash
         run: |
           set -euo pipefail
+
           mkdir -p "$GITHUB_WORKSPACE/out"
-          cp "$PROJECT_DIR/store/build/outputs/apk/debug/store-debug.apk" "$GITHUB_WORKSPACE/out/MD_STORE.apk"
-          cp "$PROJECT_DIR/admin/build/outputs/apk/debug/admin-debug.apk" "$GITHUB_WORKSPACE/out/MD_STORE_ADMIN.apk"
+
+          cp "$PROJECT_DIR/store/build/outputs/apk/debug/store-debug.apk" \
+            "$GITHUB_WORKSPACE/out/MD_STORE.apk"
+
+          cp "$PROJECT_DIR/admin/build/outputs/apk/debug/admin-debug.apk" \
+            "$GITHUB_WORKSPACE/out/MD_STORE_ADMIN.apk"
 
       - name: Disponibilizar APKs
         uses: actions/upload-artifact@v4
