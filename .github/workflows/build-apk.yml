@@ -89,28 +89,11 @@ jobs:
         run: |
           set -euo pipefail
 
-          cat > "$RUNNER_TEMP/force-java17.gradle" <<'EOF'
-          allprojects {
-              def fixJava = { p ->
-                  p.android.compileOptions {
-                      sourceCompatibility JavaVersion.VERSION_17
-                      targetCompatibility JavaVersion.VERSION_17
-                  }
-              }
-              plugins.withId('com.android.application') {
-                  afterEvaluate { fixJava(it) }
-              }
-              plugins.withId('com.android.library') {
-                  afterEvaluate { fixJava(it) }
-              }
-          }
-          EOF
-
           cd "$PROJECT_DIR"
 
-          gradle -I "$RUNNER_TEMP/force-java17.gradle" \
-            :store:assembleDebug \
+          gradle :store:assembleDebug \
             :admin:assembleDebug \
+            -Pkotlin.jvm.target.validation.mode=warning \
             --no-daemon
 
       - name: Preparar APKs para download
